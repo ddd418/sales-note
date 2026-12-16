@@ -1511,6 +1511,83 @@ class ServicePart(models.Model):
         ordering = ['position', 'id']
 
 
+class CustomerStock(models.Model):
+    """고객 재고 — 한 랩이 사 둔 품목(보통 견적 한 장)을 우리가 보관하며 필요할 때 빼 주는 장부.
+
+    품목 줄(`CustomerStockItem`)에 처음 수량을 두고, 뺄 때마다 `CustomerStockRelease` 를 쌓는다.
+    남은 수량 = 처음 수량 - 뺀 수량 합.
+    """
+
+    followup = models.ForeignKey(
+        'FollowUp', on_delete=models.PROTECT, related_name='customer_stocks', verbose_name="고객(랩)",
+    )
+    title = models.CharField(max_length=200, blank=True, verbose_name="이름", help_text="예: 11월 연구재료")
+    reference = models.CharField(max_length=100, blank=True, verbose_name="견적 번호")
+    note = models.TextField(blank=True, verbose_name="메모")
+    owner = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='customer_stocks', verbose_name="담당자",
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_customer_stocks', verbose_name="만든 사람",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="생성일")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="수정일")
+
+    def __str__(self):
+        return f"{self.followup} {self.title}".strip()
+
+    class Meta:
+        verbose_name = "고객 재고"
+        verbose_name_plural = "고객 재고 목록"
+        ordering = ['-created_at', '-id']
+
+
+class CustomerStockItem(models.Model):
+    """고객 재고의 품목 한 줄(처음 받은 수량)."""
+
+    stock = models.ForeignKey(CustomerStock, on_delete=models.CASCADE, related_name='items', verbose_name="고객 재고")
+    product = models.ForeignKey(
+        'Product', on_delete=models.SET_NULL, null=True, blank=True, related_name='customer_stock_items', verbose_name="제품",
+    )
+    code = models.CharField(max_length=100, blank=True, verbose_name="품목코드")
+    name = models.CharField(max_length=300, verbose_name="품목명")
+    unit = models.CharField(max_length=20, blank=True, verbose_name="단위")
+    quantity = models.PositiveIntegerField(verbose_name="처음 수량")
+    unit_price = models.DecimalField(
+        max_digits=15, decimal_places=0, null=True, blank=True, verbose_name="단가 (부가세 별도)",
+    )
+    position = models.PositiveIntegerField(default=0, verbose_name="순서")
+
+    def __str__(self):
+        return f"{self.code or self.name} x{self.quantity}"
+
+    class Meta:
+        verbose_name = "고객 재고 품목"
+        verbose_name_plural = "고객 재고 품목 목록"
+        ordering = ['position', 'id']
+
+
+class CustomerStockRelease(models.Model):
+    """고객 재고에서 뺀 기록(언제 · 무엇을 · 몇 개)."""
+
+    item = models.ForeignKey(CustomerStockItem, on_delete=models.CASCADE, related_name='releases', verbose_name="품목")
+    quantity = models.PositiveIntegerField(verbose_name="뺀 수량")
+    released_on = models.DateField(verbose_name="뺀 날")
+    note = models.CharField(max_length=200, blank=True, verbose_name="메모")
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='customer_stock_releases', verbose_name="입력한 사람",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="입력 시각")
+
+    def __str__(self):
+        return f"{self.released_on} {self.item_id} -{self.quantity}"
+
+    class Meta:
+        verbose_name = "고객 재고 출고"
+        verbose_name_plural = "고객 재고 출고 목록"
+        ordering = ['-released_on', '-id']
+
+
 class CalibrationRecord(models.Model):
     """고객 장비 교정 이력."""
 

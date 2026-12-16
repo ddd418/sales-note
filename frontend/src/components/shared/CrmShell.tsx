@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Package,
   Presentation,
   Table2,
   Users,
@@ -29,6 +30,7 @@ export type MainView =
   | 'companies'
   | 'demos'
   | 'services'
+  | 'stocks'
   | 'pipeline'
   | 'pipelineSheet'
   | 'revenue'
@@ -51,6 +53,7 @@ const reactRoutePrefixes = [
   '/customers/',
   '/demos/',
   '/services/',
+  '/stocks/',
   '/pipeline/',
   '/pipeline-sheet/',
   '/revenue/',
@@ -70,6 +73,7 @@ const fallbackNavItems: ShellNavigationItem[] = [
   { id: 'companies', label: '업체/부서', icon: Building2, href: '/companies/' },
   { id: 'demos', label: '데모관리', icon: Archive, href: '/demos/' },
   { id: 'services', label: '서비스', icon: Wrench, href: '/services/' },
+  { id: 'stocks', label: '고객 재고', icon: Package, href: '/stocks/' },
   { id: 'pipeline', label: '파이프라인', icon: Columns3, href: '/pipeline/' },
   { id: 'pipelineSheet', label: '파이프라인 시트', icon: Table2, href: '/pipeline-sheet/' },
   { id: 'pipelineMeeting', label: '아침회의', icon: Presentation, href: '/pipeline-meeting/' },
@@ -88,6 +92,7 @@ const navIconMap: Record<string, LucideIcon> = {
   companies: Building2,
   demos: Archive,
   services: Wrench,
+  stocks: Package,
   pipeline: Columns3,
   pipelineSheet: Table2,
   pipelineMeeting: Presentation,
@@ -108,6 +113,7 @@ const routeShellMeta: Record<MainView, { eyebrow: string; title: string }> = {
   companies: { eyebrow: 'Sales CRM / Companies', title: '업체/부서' },
   demos: { eyebrow: 'Sales CRM / Demos', title: '데모관리' },
   services: { eyebrow: 'Sales CRM / Service', title: '서비스' },
+  stocks: { eyebrow: 'Sales CRM / Customer Stock', title: '고객 재고' },
   pipeline: { eyebrow: 'Sales CRM / Pipeline', title: '파이프라인' },
   pipelineSheet: { eyebrow: 'Sales CRM / Pipeline Sheet', title: '파이프라인 시트' },
   revenue: { eyebrow: 'Sales CRM / Revenue', title: '매출 내역' },

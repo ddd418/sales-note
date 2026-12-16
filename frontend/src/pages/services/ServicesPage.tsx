@@ -491,7 +491,7 @@ function ServiceDetailView({ id }: { id: number }) {
 
 // ------------------------------------------------------------------ 입력·수정
 
-function CustomerPicker({ label, value, onChange, placeholder }: {
+export function CustomerPicker({ label, value, onChange, placeholder }: {
   label: string;
   value: ServiceCustomer | null;
   onChange: (customer: ServiceCustomer | null) => void;
@@ -582,7 +582,7 @@ function CustomerPicker({ label, value, onChange, placeholder }: {
   );
 }
 
-function PartNameInput({ part, onChange, onPick }: {
+export function PartNameInput({ part, onChange, onPick }: {
   part: { productId: number | null; name: string };
   onChange: (value: string) => void;
   onPick: (product: ServiceProduct | null) => void;

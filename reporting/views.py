@@ -471,6 +471,7 @@ def navigation_api(request):
         {'id': 'companies', 'label': '업체/부서', 'href': '/companies/'},
         {'id': 'demos', 'label': '데모관리', 'href': '/demos/'},
         {'id': 'services', 'label': '서비스', 'href': '/services/'},
+        {'id': 'stocks', 'label': '고객 재고', 'href': '/stocks/'},
         {'id': 'pipeline', 'label': '파이프라인', 'href': '/pipeline/'},
         {'id': 'pipelineSheet', 'label': '파이프라인 시트', 'href': '/pipeline-sheet/'},
         {'id': 'pipelineMeeting', 'label': '아침회의', 'href': '/pipeline-meeting/'},

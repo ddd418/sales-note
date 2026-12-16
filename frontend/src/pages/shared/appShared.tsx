@@ -311,6 +311,17 @@ export const routeMeta: Record<
       { label: '고객 목록', href: '/customers/' },
     ],
   },
+  stocks: {
+    eyebrow: 'Sales CRM / Customer Stock',
+    title: '고객 재고',
+    summary: '랩이 사 둔 품목을 보관하며 나갈 때마다 빼고, 남은 수량을 엑셀로 뽑습니다.',
+    primaryHref: '/stocks/',
+    primaryLabel: '고객 재고 보기',
+    actions: [
+      { label: '새 고객 재고', href: '/stocks/new/', primary: true },
+      { label: '고객 목록', href: '/customers/' },
+    ],
+  },
   pipelineSheet: {
     eyebrow: 'Sales CRM / Pipeline Sheet',
     title: '파이프라인 시트',

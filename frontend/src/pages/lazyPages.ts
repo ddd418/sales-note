@@ -16,6 +16,10 @@ export const ServicesPage = lazy(() =>
   import('./services/ServicesPage').then((module) => ({ default: module.ServicesPage })),
 );
 
+export const StocksPage = lazy(() =>
+  import('./stocks/StocksPage').then((module) => ({ default: module.StocksPage })),
+);
+
 export const RevenueDetailPage = lazy(() =>
   import('./revenueDetail/RevenueDetailPage').then((module) => ({ default: module.RevenueDetailPage })),
 );

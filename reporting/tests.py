@@ -15837,3 +15837,129 @@ class ServiceMenuApiTests(TestCase):
             self.assertTrue(ServiceCase.objects.filter(pk=case_id).exists())
             self.assertEqual(post('service_delete_api', {}, case_id, HTTP_X_SALESNOTE_WRITE_CONFIRM='yes').status_code, 200)
             self.assertFalse(ServiceCase.objects.filter(pk=case_id).exists())
+
+
+class CustomerStockApiTests(TestCase):
+    """고객 재고 — 랩별 품목을 넣고, 뺄 때마다 기록하고, 엑셀로 처음·뺀·남은 수량을 본다."""
+
+    def setUp(self):
+        from reporting.models import Company, Department, Product
+
+        self.client = Client()
+        self.user_company = UserCompany.objects.create(name='재고회사')
+        self.user = make_user('stock_me', role='salesman', company=self.user_company)
+        other_company = UserCompany.objects.create(name='다른재고회사')
+        self.outsider = make_user('stock_outsider', role='salesman', company=other_company)
+        school = Company.objects.create(name='덕성여자대학교', created_by=self.user)
+        lab = Department.objects.create(name='오남용약물연구실', company=school, created_by=self.user)
+        self.customer = FollowUp.objects.create(user=self.user, company=school, department=lab, customer_name='한은영')
+        self.tip = Product.objects.create(
+            product_code='P4135N00', description='RLD-10XLNS Paradigm Refills', standard_price=53000, unit='pk',
+            is_active=True, created_by=self.user,
+        )
+        self.client.force_login(self.user)
+
+    def _post(self, name, body, *args):
+        return self.client.post(reverse(f'reporting:{name}', args=args), data=json.dumps(body), content_type='application/json')
+
+    def _create(self, **extra):
+        body = {
+            'customerId': self.customer.id, 'title': '11월 연구재료', 'reference': '2026/11/13-13',
+            'items': [
+                {'productId': self.tip.id, 'quantity': 40, 'unitPrice': 53000},
+                {'code': 'SO416.5000', 'name': 'Stepper 416', 'unit': 'ea', 'quantity': 3, 'unitPrice': 562000},
+            ],
+            **extra,
+        }
+        return self._post('stock_create_api', body)
+
+    def test_create_release_and_remaining(self):
+        created = self._create()
+        self.assertEqual(created.status_code, 201, created.content)
+        stock = created.json()['item']
+        self.assertEqual(stock['customer']['label'], '덕성여자대학교 · 오남용약물연구실 · 한은영')
+        tip, stepper = stock['items']
+        self.assertEqual((tip['code'], tip['name'], tip['unit'], tip['quantity']), ('P4135N00', 'RLD-10XLNS Paradigm Refills', 'pk', 40))
+        self.assertEqual((stock['quantity'], stock['remaining']), (43, 43))
+
+        released = self._post('stock_release_create_api', {'itemId': tip['id'], 'quantity': 15, 'date': '2026-12-10', 'note': '1차'}, stock['id'])
+        self.assertEqual(released.status_code, 201)
+        item = released.json()['item']
+        self.assertEqual((item['items'][0]['released'], item['items'][0]['remaining'], item['remaining']), (15, 25, 28))
+        self.assertEqual([(row['date'], row['quantity'], row['note']) for row in item['releases']], [('2026-12-10', 15, '1차')])
+
+        too_many = self._post('stock_release_create_api', {'itemId': stepper['id'], 'quantity': 4}, stock['id'])
+        self.assertEqual(too_many.status_code, 400)
+        self.assertIn('남은 수량(3)', too_many.json()['error'])
+
+        release_id = item['releases'][0]['id']
+        undone = self._post('stock_release_delete_api', {}, stock['id'], release_id).json()['item']
+        self.assertEqual(undone['remaining'], 43)
+
+        listed = self.client.get(reverse('reporting:stocks_api'), {'q': '오남용'}).json()['items']
+        self.assertEqual([row['id'] for row in listed], [stock['id']])
+
+    def test_update_keeps_released_items_and_guards_quantities(self):
+        stock = self._create().json()['item']
+        tip, stepper = stock['items']
+        self._post('stock_release_create_api', {'itemId': tip['id'], 'quantity': 10}, stock['id'])
+
+        def update(items):
+            return self._post('stock_update_api', {'customerId': self.customer.id, 'title': '바뀐 이름', 'items': items}, stock['id'])
+
+        self.assertEqual(update([{'id': tip['id'], 'productId': self.tip.id, 'quantity': 5}]).status_code, 400)  # 이미 10개 뺌
+        self.assertEqual(update([{'id': stepper['id'], 'name': 'Stepper 416', 'quantity': 3}]).status_code, 400)  # 뺀 줄 삭제
+        ok = update([
+            {'id': tip['id'], 'productId': self.tip.id, 'quantity': 50},
+            {'name': 'Ecostep 실린지', 'code': 'SO316.500', 'unit': 'PK', 'quantity': 15},
+        ])
+        self.assertEqual(ok.status_code, 200, ok.content)
+        item = ok.json()['item']
+        self.assertEqual(item['title'], '바뀐 이름')
+        self.assertEqual([(row['name'], row['quantity'], row['released']) for row in item['items']],
+                         [('RLD-10XLNS Paradigm Refills', 50, 10), ('Ecostep 실린지', 15, 0)])
+
+    def test_export_shows_initial_released_and_remaining(self):
+        import io
+        from openpyxl import load_workbook
+
+        stock = self._create().json()['item']
+        tip = stock['items'][0]
+        self._post('stock_release_create_api', {'itemId': tip['id'], 'quantity': 12, 'date': '2026-12-11', 'note': '랩 전달'}, stock['id'])
+        response = self.client.get(reverse('reporting:stock_export_api', args=[stock['id']]))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('attachment', response['Content-Disposition'])
+        wb = load_workbook(io.BytesIO(response.content))
+        sheet = wb['재고 현황']
+        rows = list(sheet.iter_rows(min_row=5, max_row=7, values_only=True))
+        self.assertEqual(rows[0][1:7], ('P4135N00', 'RLD-10XLNS Paradigm Refills', 'pk', 40, 12, 28))
+        self.assertEqual(rows[0][9], 53000 * 28)
+        self.assertEqual(rows[2][2:7], ('합계', None, 43, 12, 31))
+        history = list(wb['뺀 내역'].iter_rows(min_row=2, values_only=True))
+        self.assertEqual(history[0][:6], ('2026-12-11', 'P4135N00', 'RLD-10XLNS Paradigm Refills', 'pk', 12, '랩 전달'))
+
+    def test_scope_and_validation(self):
+        stock = self._create().json()['item']
+        self.assertEqual(self._create(items=[]).status_code, 400)
+        self.assertEqual(self._create(customerId=None).status_code, 400)
+        self.assertEqual(self._create(items=[{'name': '튜브', 'quantity': 0}]).status_code, 400)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(reverse('reporting:stock_detail_api', args=[stock['id']])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('reporting:stock_export_api', args=[stock['id']])).status_code, 404)
+        self.assertEqual(self._post('stock_delete_api', {}, stock['id']).status_code, 404)
+        self.assertEqual(self._create().status_code, 400)  # 다른 회사 고객은 못 고른다
+
+    def test_mcp_write_token_can_create_and_release(self):
+        env = {'SALES_NOTE_WRITE_TOKEN': 'rw-token', 'SALES_NOTE_WRITE_USER_ID': str(self.user.id)}
+        machine = Client(enforce_csrf_checks=True)
+        headers = {'HTTP_AUTHORIZATION': 'Bearer rw-token'}
+
+        def post(name, body, *args, **extra):
+            return machine.post(reverse(f'reporting:{name}', args=args), data=json.dumps(body), content_type='application/json', **headers, **extra)
+
+        with patch.dict(os.environ, env):
+            created = post('stock_create_api', {'customerId': self.customer.id, 'items': [{'name': '튜브', 'quantity': 2}]})
+            self.assertEqual(created.status_code, 201, created.content)
+            stock = created.json()['item']
+            self.assertEqual(post('stock_release_create_api', {'itemId': stock['items'][0]['id'], 'quantity': 1}, stock['id']).status_code, 201)
+            self.assertEqual(post('stock_delete_api', {}, stock['id']).status_code, 428)

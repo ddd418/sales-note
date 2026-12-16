@@ -56,7 +56,7 @@ urlpatterns = [
         name='removed_react_route',
     ),
     re_path(
-        r'^(?P<path>(?:dashboard|customers|accounts|demos|notes|schedules|employees|documents|products|receivables|prepayments|profile|pipeline|pipeline-sheet|pipeline-meeting|revenue|companies|services)(?:/.*)?)$',
+        r'^(?P<path>(?:dashboard|customers|accounts|demos|notes|schedules|employees|documents|products|receivables|prepayments|profile|pipeline|pipeline-sheet|pipeline-meeting|revenue|companies|services|stocks)(?:/.*)?)$',
         frontend_views.react_index,
         name='react_frontend',
     ),
