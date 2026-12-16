@@ -14,6 +14,8 @@
 
 **Checks**: `CustomerStockApiTests` 5 OK, 전체 589 중 기존 3개만 실패, tsc, build, 로컬 Playwright(입력→빼기→엑셀→되돌리기→목록→모바일).
 
+**배포**: 5f8b1ca, web 0cee4a59 SUCCESS(0140 적용), salesnote-mcp 39f49c28 SUCCESS, smoke ok. MCP 쓰기로 첫 고객 재고(#1, 8품목·152개) 생성.
+
 ## 2026-11-21 아침회의 활동: 같은 고객의 납품·견적은 카드 두 장
 
 **Background**: 사용자 — 이번 주 견적(큰 금액)이 전진에 안 나온다. 확인: 같은 고객이 그 주에 납품과 견적이 둘 다 있어 납품(수주) 카드 하나로 합쳐졌다.
