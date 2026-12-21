@@ -459,7 +459,7 @@ def stock_release_delete_api(request, stock_id, release_id):
 @never_cache
 @require_GET
 def stock_export_api(request, stock_id):
-    """현황(처음 · 뺀 · 남은 수량) + 뺀 내역 두 시트."""
+    """현황(처음 · 뺀 · 남은 수량) + 뺀 내역 두 시트. 가격은 싣지 않는다."""
     auth_response = _api_login_required_response(request)
     if auth_response:
         return auth_response
@@ -491,7 +491,8 @@ def stock_export_api(request, stock_id):
     ] if part)
     ws['A2'].font = Font(color='5B6770')
 
-    headers = ['No.', '품목코드', '품목명', '단위', '처음 수량', '뺀 수량', '남은 수량', '사용률', '단가(부가세 별도)', '남은 금액(부가세 별도)', '마지막으로 뺀 날']
+    # 엑셀은 랩에 그대로 보낼 수 있게 수량만 싣는다(가격은 넣지 않는다)
+    headers = ['No.', '품목코드', '품목명', '단위', '처음 수량', '뺀 수량', '남은 수량', '사용률', '마지막으로 뺀 날']
     header_row = 4
     for column, title in enumerate(headers, start=1):
         cell = ws.cell(row=header_row, column=column, value=title)
@@ -508,8 +509,6 @@ def stock_export_api(request, stock_id):
         values = [
             index, item.code, item.name, item.unit, item.quantity, released, remaining,
             released / item.quantity if item.quantity else 0,
-            int(item.unit_price) if item.unit_price is not None else None,
-            int(item.unit_price) * remaining if item.unit_price is not None else None,
             last.isoformat() if last else '',
         ]
         for column, value in enumerate(values, start=1):
@@ -519,23 +518,17 @@ def stock_export_api(request, stock_id):
             if remaining <= 0:
                 cell.fill = empty_fill
         ws.cell(row=row, column=8).number_format = '0%'
-        for column in (9, 10):
-            ws.cell(row=row, column=column).number_format = '#,##0'
     quantity, released_total = _totals(items)
     row += 1
-    remaining_amount = sum(
-        int(item.unit_price) * (item.quantity - _released(item)) for item in items if item.unit_price is not None
-    )
     totals = ['', '', '합계', '', quantity, released_total, quantity - released_total,
-              released_total / quantity if quantity else 0, None, remaining_amount, '']
+              released_total / quantity if quantity else 0, '']
     for column, value in enumerate(totals, start=1):
         cell = ws.cell(row=row, column=column, value=value)
         cell.font = Font(bold=True)
         cell.fill = total_fill
         cell.border = border
     ws.cell(row=row, column=8).number_format = '0%'
-    ws.cell(row=row, column=10).number_format = '#,##0'
-    for column, width in enumerate([6, 16, 52, 8, 11, 10, 11, 9, 16, 18, 15], start=1):
+    for column, width in enumerate([6, 16, 52, 8, 11, 10, 11, 9, 15], start=1):
         ws.column_dimensions[get_column_letter(column)].width = width
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
 

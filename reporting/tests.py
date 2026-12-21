@@ -15933,8 +15933,10 @@ class CustomerStockApiTests(TestCase):
         sheet = wb['재고 현황']
         rows = list(sheet.iter_rows(min_row=5, max_row=7, values_only=True))
         self.assertEqual(rows[0][1:7], ('P4135N00', 'RLD-10XLNS Paradigm Refills', 'pk', 40, 12, 28))
-        self.assertEqual(rows[0][9], 53000 * 28)
         self.assertEqual(rows[2][2:7], ('합계', None, 43, 12, 31))
+        # 가격은 엑셀 어디에도 없다
+        cells = [str(value) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for value in row if value is not None]
+        self.assertFalse([value for value in cells if '단가' in value or '금액' in value or value in ('53000', str(53000 * 28))])
         history = list(wb['뺀 내역'].iter_rows(min_row=2, values_only=True))
         self.assertEqual(history[0][:6], ('2026-12-11', 'P4135N00', 'RLD-10XLNS Paradigm Refills', 'pk', 12, '랩 전달'))
 
